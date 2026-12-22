@@ -1235,7 +1235,170 @@ html:not([data-auditie]) #fireTouch {
 }
 #sheet .roll .portrait {width:clamp(28px,5vw,47px);height:clamp(28px,5vw,47px)}
 @media(max-width:610px){#sheet .roll {grid-template-columns:repeat(2,auto 1fr)}}
+
+/* The name belongs to the scoreboard. The audition keeps its own character. */
+#opening.signup {
+  overflow: auto;
+  touch-action: pan-y;
+  background: #080718;
+}
+.signup #stripFrame {
+  width: min(100vw, calc((100dvh - 112px) * 1280 / 660), 1680px);
+  min-width: min(100vw, 660px);
+  margin: auto;
+}
+.signup #stripArt {
+  pointer-events: none;
+}
+#inschrijving {
+  padding: 14px clamp(12px, 2cqw, 32px) 12px;
+  background: #171328;
+  border-top: 4px solid #ffcc43;
+  font-size: clamp(20px, 2.15cqw, 34px);
+}
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: clamp(7px, 1cqw, 16px);
+}
+.nameRow label {
+  color: var(--gold);
+}
+.nameRow button {
+  white-space: nowrap;
+  font-size: clamp(18px, 1.94cqw, 28px);
+  padding: .36em .74em;
+}
+#nickname {
+  border: 2px solid #796898;
+  border-radius: 0;
+  background: #080718;
+  color: var(--cream);
+  padding: .27em .5em;
+  font: inherit;
+  line-height: 1;
+  user-select: text;
+  min-width: 0;
+  flex: 1;
+  caret-color: var(--gold);
+}
+#nickname:focus {
+  outline: 2px solid #62e5ce;
+  outline-offset: 1px;
+}
+#nickname[aria-invalid] {
+  outline-color: #ff765e;
+}
+#nameHint, #nameError, #hallNotice {
+  font: clamp(16px, 1.54cqw, 23px)/1.15 Jersey, sans-serif;
+  color: #d6cce3;
+  margin-top: 10px;
+}
+#nameError { color: #ff957e; }
+#nameError:empty { display: none; }
+#sheet:has(.hall) {
+  width: min(57rem, 96vw);
+  background: #121125fa;
+  border-top: .23rem solid var(--gold);
+}
+#sheet:has(.hall) h1 { color: var(--gold); }
+.hall {
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+#honours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin: .8rem 0 1rem;
+}
+#honours div {
+  padding: .63rem .6rem .63rem 4.5rem;
+  position: relative;
+  border-left: .28rem solid var(--gold);
+  color: var(--gold);
+  background: #30243c;
+  text-transform: uppercase;
+  font-size: max(16px, 1.2rem);
+}
+#honours div + div {
+  background: #152c39;
+  color: #6ef9df;
+  border-color: #6ef9df;
+}
+#honours div::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: .67rem;
+  transform: translateY(-50%);
+  width: 3.2rem;
+  aspect-ratio: 1;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' shape-rendering='crispEdges'%3E%3Cpath fill='%23dd6b27' d='M4 3h12v2h3v5h-2v2h-4v1h-2v3h4v3H5v-3h4v-3H7v-1H3v-2H1V5h3z'/%3E%3Cpath fill='%23ffc631' d='M4 2h12v2h3v5h-2v1h-3v1h-2v1h-1v3h3v2H6v-2h3v-3H8v-1H6v-1H3V9H1V4h3zm-1 4v2h2V6zm12 0v2h2V6z' fill-rule='evenodd'/%3E%3Cpath fill='%23fff7bd' d='M4 2h12v1H4zm2 2h2v4H6zm1 11h4v1H7z'/%3E%3Cpath fill='%23e77a2d' d='M12 4h2v5h-2v2h-2V9h2z'/%3E%3C/svg%3E");
+}
+#honours div + div::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' shape-rendering='crispEdges'%3E%3Cpath fill='%232d9696' d='M7 1h6v2h-2v2h4V4h3v3h-2v1h2v7h-2v2h-2v2H6v-2H4v-2H2V8h2V6h2V4h3V3H7z'/%3E%3Cpath fill='%236ef9df' d='M6 4h8v2h2v2h1v6h-2v2h-2v1H7v-1H5v-2H3V8h1V6h2z'/%3E%3Cpath fill='%23131636' d='M7 6h6v2h2v6h-2v1H7v-1H5V8h2z'/%3E%3Cpath fill='%23ffe268' d='M9 7h2v5H7v-2h2z'/%3E%3Cpath fill='%23fff6df' d='M7 1h6v1H7zM5 6h2v2H5z'/%3E%3C/svg%3E");
+}
+#honours strong {
+  display: block;
+  font-weight: normal;
+  text-transform: none;
+  color: var(--cream);
+  overflow-wrap: anywhere;
+  font-size: max(18px, 1.45rem);
+}
+.hallScroll { overflow: auto; max-height: 44dvh; touch-action: pan-x pan-y; scrollbar-color: #655583 #0d0b1a; }
+.hall table { width: 100%; border-spacing: 0; font-size: max(16px, 1.42rem); }
+.hall th, .hall td {
+  text-align: right;
+  font-weight: normal;
+  padding: .42rem .56rem;
+  border-bottom: 1px solid #35314f;
+  white-space: nowrap;
+}
+.hall th {
+  position: sticky;
+  top: 0;
+  background: #302c4a;
+  color: #d4c7ed;
+}
+.hall th:nth-child(2), .hall td:nth-child(2) { text-align: left; width: 42%; }
+.hall td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+.hall th:not([aria-sort=none]) button, .hall button:hover { color: var(--gold); text-decoration: underline; }
+.hall tbody tr:first-child td:first-child { color: var(--gold); }
+.hall tr:nth-child(even) { background: #1b1830; }
+.hall tr.myResult { color: #6ef9df; background: #11343b; }
+.hall .artistBadge {
+  display: inline-block;
+  background: #ffcb45;
+  color: #211129;
+  text-shadow: none;
+  margin-left: .55rem;
+  padding: 0 .28rem;
+  font-size: .85em;
+}
+.hall td[colspan] { text-align: center; padding: 1.75rem .4rem; color: var(--cream); }
+#hallNotice { font-size: max(16px, 1.23rem); }
+@container (max-width: 785px) {
+  .nameRow { flex-wrap: wrap; }
+  .nameRow label { flex: 0 0 auto; }
+  #nickname { flex: 1 1 48%; }
+  .nameRow button { flex: 1 0 auto; padding: .45em .35em; }
+}
+@media (max-width: 785px), (max-height: 500px) {
+  .signup #stripFrame { width: min(100vw, 830px); }
+  #sheet:has(.hall) { padding: 1rem .7rem; }
+  .hall th, .hall td { padding: .42rem .25rem; }
+  #honours div { padding: .5rem; }
+  #honours div::before { display: none; }
+  .hall .artistBadge { margin-left: .15rem; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .signup #stripFrame { min-width: 0; }
+  .signup #stripArt { max-height: max(100px, calc(100dvh - 158px)); object-fit: contain; }
+}
 </style>
+
 
 
 
@@ -1336,6 +1499,18 @@ html:not([data-auditie]) #fireTouch {
       <div id="stripFrame">
         <canvas id="stripArt" width="1280" height="660" aria-describedby="stripWords"></canvas>
         <span id="stripWords" role="status" aria-live="polite"></span>
+        <form id="inschrijving" hidden autocomplete="off">
+          <div class="nameRow">
+            <label for="nickname">Naam of bijnaam</label>
+            <input id="nickname" type="text" required maxlength="20" spellcheck="false"
+              autocapitalize="off" autocomplete="off" aria-describedby="nameHint nameError" />
+            <button type="submit" class="primary" id="join">Start met geluid</button>
+            <button type="submit" class="secondary" id="joinQuiet">Zonder geluid</button>
+            <button type="button" class="secondary" id="viewHall">Ranglijst</button>
+          </div>
+          <div id="nameHint"></div>
+          <div id="nameError" role="alert"></div>
+        </form>
         <div id="stripControls">
           <button id="stripSound" aria-label="Geluid aan">♫ Geluid aan</button>
           <button id="stripPrev" aria-label="Vorige plaat" title="Vorige plaat (←)">◀</button>
@@ -5962,6 +6137,7 @@ function missionTick(dt) {
     advance();
 }
 function simulate(dt) {
+  if (audition && game.started && !document.hidden) ereloge.tick(dt);
   const scene = deckScene();
   if (scene) {
     game.time += dt;
@@ -11530,7 +11706,7 @@ function curtainCall(job, panel, stamp, restart) {
         'DE VERKIEZING VAN DE KLEINSTE ARTIEST · RONDE TWEE',
       ) +
         '<p>De nieuwe tent staat op het oude kermisterrein. De stad is van jou. Per wacht bij de groene H.</p>',
-      [['Vrij spel  ↵', resume]],
+      [['Vrij spel  ↵', resume], ['Ranglijst', () => ereloge.show(resume)]],
       resume,
     );
   }
@@ -13669,6 +13845,7 @@ function createAudition() {
             ? 'wunderbar'
             : 'tent';
     town.setBridge(true);
+    ereloge.stamp(score);
     persist(true);
     return earned;
   }
@@ -13770,6 +13947,7 @@ function createAudition() {
   }
   function init(own, reset) {
     readSave(reset);
+    ereloge.clock(model.score, reset);
     town.setBridge(completed());
     model.lampTime = -100;
     model.passenger = null;
@@ -15824,7 +16002,14 @@ const opening = (() => {
       if (e.detail > 0 && e.target.closest('button')) e.target.closest('button').blur();
     });
   }
-  function play(returnTo = presetStart) {
+  function cover() {
+    if (!available) return;
+    g.save();
+    g.lineJoin = 'round';
+    titleCard(0.55);
+    g.restore();
+  }
+  function play(returnTo = presetStart, withSound) {
     if (!available) return false;
     release();
     back = returnTo;
@@ -15833,8 +16018,9 @@ const opening = (() => {
     $('hud').hidden = true;
     $('opening').hidden = false;
     paused = away = false;
-    waiting = !sound.awake && !sound.muted;
-    silent = sound.muted;
+    waiting = withSound === undefined && !sound.awake && !sound.muted;
+    silent = withSound === undefined ? sound.muted : !withSound;
+    if (withSound) sound.wake();
     track.volume = 0.8;
     track.preload = 'auto';
     document.activeElement?.blur();
@@ -16369,6 +16555,7 @@ const opening = (() => {
   }
   return {
     prepare,
+    cover,
     play,
     seen,
     focus,
@@ -16378,6 +16565,293 @@ const opening = (() => {
       return available;
     },
   };
+})();
+
+'use strict';
+
+// The anonymous player belongs to this browser, separately from the campaign save.
+const ereloge = (() => {
+  const endpoint = 'https://gtc-ereloge.slopkir.chatgpt.site/scores';
+  const online = location.origin === 'https://rikjetikje.github.io';
+  const storage = {
+    read(key, fallback = null) {
+      try {
+        return localStorage.getItem('gtc.' + key + '.1') ?? fallback;
+      } catch {
+        return fallback;
+      }
+    },
+    json(key) {
+      try { return JSON.parse(this.read(key)); } catch { return null; }
+    },
+    write(key, value) {
+      try { localStorage.setItem('gtc.' + key + '.1', value); } catch {}
+    },
+  };
+  const clean = (s) => s.normalize('NFC').trim().replace(/\s+/gu, ' ');
+  const valid = (s) => s && s.length <= 20 && /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._’'-]*$/u.test(s);
+  const number = new Intl.NumberFormat('nl-NL');
+  const duration = (s) => s == null || !s ? '—' :
+    [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
+  const timeOrder = (a, b) => (a.seconds ?? Infinity) - (b.seconds ?? Infinity);
+  const rank = (a, b) => b.stamps - a.stamps || b.rep - a.rep || timeOrder(a, b);
+  let name = '', personal = {}, sending = null, retry = 0;
+  let elapsed = null, lastWrite = 0, checkpoint = '';
+
+  // Save the clock independently. Reopening or failing a mission cannot rewind it.
+  function saveClock() {
+    if (elapsed === null || elapsed === lastWrite) return;
+    storage.write('clock', JSON.stringify({ checkpoint, elapsed }));
+    lastWrite = elapsed;
+  }
+  function clock(score, reset) {
+    saveClock();
+    const count = score.completedMissionIds.length;
+    const saved = reset ? null : storage.json('clock');
+    checkpoint = count + '/' + (score.playSeconds ?? 0);
+    elapsed = count ? score.playSeconds ?? null : 0;
+    if (elapsed !== null && saved?.checkpoint === checkpoint && Number.isFinite(saved.elapsed))
+      elapsed = Math.max(elapsed, saved.elapsed);
+    if (count === 24) elapsed = null;
+    lastWrite = elapsed;
+    if (reset) storage.write('clock', 'null');
+  }
+  function tick(dt) {
+    if (elapsed === null || game.mode !== 'drive') return;
+    elapsed += dt;
+    if (elapsed - lastWrite >= 5) saveClock();
+  }
+  function stamp(score) {
+    if (elapsed !== null) score.playSeconds = elapsed;
+    checkpoint = score.completedMissionIds.length + '/' + (score.playSeconds ?? 0);
+    if (score.completedMissionIds.length === 24) elapsed = null;
+    record(score);
+  }
+  function savePersonal() {
+    storage.write('record', JSON.stringify(personal));
+  }
+  function record(score) {
+    if (!name) return;
+    const stamps = score.completedMissionIds.length;
+    const entry = {
+      stamps, rep: score.reputation,
+      seconds: stamps === 0 ? 0 : score.playSeconds == null ? null : Math.max(stamps, Math.round(score.playSeconds)),
+    };
+    if (!personal.best || rank(entry, personal.best) < 0) {
+      personal.best = entry;
+      personal.pending = true;
+    }
+    if (stamps === 24 && entry.seconds && (!personal.fast || entry.seconds < personal.fast.seconds)) {
+      personal.fast = entry;
+      personal.pending = true;
+    }
+    savePersonal();
+    sync();
+  }
+  async function submit() {
+    // At most two records need retrying, even after finishing an entire game offline.
+    while (personal.pending) {
+      const best = personal.best, fast = personal.fast, nickname = name;
+      for (const entry of fast && fast.seconds !== best.seconds ? [fast, best] : [best]) {
+        const response = await fetch(endpoint, {
+          method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer',
+          body: JSON.stringify({ name: nickname, secret: personal.secret, ...entry }),
+          signal: AbortSignal.timeout(8000), keepalive: true,
+        });
+        if (!response.ok) throw Error('Score niet opgeslagen');
+        personal.id = (await response.json()).id;
+      }
+      if (best === personal.best && fast === personal.fast && nickname === name)
+        personal.pending = false;
+      savePersonal();
+    }
+  }
+  function sync() {
+    if (!online || !name || !personal.pending) return;
+    if (!sending) {
+      clearTimeout(retry);
+      sending = submit().catch(() => {
+        retry = setTimeout(sync, 60000);
+      }).finally(() => { sending = null; });
+    }
+    return sending;
+  }
+  function register(value) {
+    name = value;
+    storage.write('name', name);
+    if (!personal.secret)
+      personal.secret = Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('');
+    personal.pending = true;
+    record(audition.model.score);
+  }
+  function signup(back) {
+    release();
+    game.mode = 'signup';
+    $('modal').hidden = $('hud').hidden = true;
+    $('opening').hidden = $('inschrijving').hidden = false;
+    $('stripControls').hidden = true;
+    $('opening').classList.add('signup');
+    opening.cover();
+    const form = $('inschrijving'), input = $('nickname'), intro = !back && !opening.seen() && opening.available;
+    $('join').textContent = back ? 'Naam opslaan' : intro ? 'Start met geluid' : 'Verder spelen';
+    $('joinQuiet').hidden = !intro;
+    $('viewHall').textContent = back ? 'Annuleren' : 'Ranglijst';
+    $('nameHint').textContent = (online
+      ? 'Je naam, stempels, reputatie en speeltijd zijn openbaar.'
+      : 'Je score blijft in deze browser.') +
+      (audition.campaign.finished(5) ? ' Je speelt als Artiest 19.' : ' Je speelt als Kandidaat 19.');
+    $('nameError').textContent = '';
+    if (back) input.value = name;
+    input.oninput = () => {
+      input.removeAttribute('aria-invalid');
+      $('nameError').textContent = '';
+    };
+    function leave() {
+      input.blur();
+      $('opening').classList.remove('signup');
+      $('opening').hidden = form.hidden = true;
+      $('stripControls').hidden = false;
+    }
+    $('viewHall').onclick = () => {
+      leave();
+      if (back) back();
+      else show(() => signup());
+    };
+    form.noValidate = true;
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const nickname = clean(input.value);
+      if (!valid(nickname)) {
+        $('nameError').textContent = nickname
+          ? 'Begin met een letter of cijfer. Gebruik maximaal 20 letters, cijfers, spaties of . _ ’ -'
+          : 'Vul eerst je naam of bijnaam in.';
+        input.setAttribute('aria-invalid', 'true');
+        input.focus();
+        return;
+      }
+      register(nickname);
+      leave();
+      if (back) return back();
+      const audible = e.submitter !== $('joinQuiet');
+      if (intro && audible && sound.muted) sound.toggle();
+      if (!intro || !opening.play(undefined, audible)) resume();
+    };
+    input.focus({ preventScroll: true });
+  }
+  function show(back = resume) {
+    const actions = [['Terug', back], ['Vernieuwen', () => show(back)]];
+    if (name) actions.push(['Naam wijzigen', () => signup(() => show(back))]);
+    menu('hall',
+      header('De Ereloge', 'Grand Theft Circus · Hall of Fame') +
+      '<section class="hall"><div id="honours"></div>' +
+      '<div class="hallScroll"><table><thead><tr><th>#</th><th>Speler</th>' +
+      '<th><button data-sort="stamps">Missies</button></th><th><button data-sort="rep">REP</button></th>' +
+      '<th><button data-sort="time">Tijd</button></th></tr></thead><tbody id="results"></tbody></table></div>' +
+      '<div id="hallNotice" role="status">Ranglijst ophalen…</div></section>',
+      actions, back, true);
+    const body = $('results'), notice = $('hallNotice'), awards = $('honours');
+    let sort = 'stamps', list = [], status = '';
+    const tabs = Array.from($('sheet').querySelectorAll('[data-sort]'));
+    function draw() {
+      body.replaceChildren();
+      for (const tab of tabs) {
+        const active = tab.dataset.sort === sort;
+        tab.parentElement.setAttribute('aria-sort', active ? sort === 'time' ? 'ascending' : 'descending' : 'none');
+        tab.onclick = () => { sort = tab.dataset.sort; draw(); };
+      }
+      const rows = [...list];
+      if (sort === 'time') {
+        // Compare finished runs first. Within partial runs compare equal milestones.
+        rows.sort((a,b) => b.stamps - a.stamps ||
+          (a.fastest ?? a.seconds ?? Infinity) - (b.fastest ?? b.seconds ?? Infinity) || rank(a,b));
+      } else rows.sort(sort === 'rep' ? (a,b) => b.rep - a.rep || rank(a,b) : rank);
+      rows.forEach((row, i) => {
+        const tr = body.insertRow(), mine = row.id === personal.id;
+        if (mine) tr.className = 'myResult';
+        const cells = [i + 1, row.name, row.stamps + '/24', number.format(row.rep),
+          duration(sort === 'time' ? row.fastest ?? row.seconds : row.seconds)];
+        for (const value of cells) tr.insertCell().textContent = value;
+        if (mine) tr.cells[1].append(' · jij');
+        if (row.stamps === 24) {
+          const badge = document.createElement('span');
+          badge.className = 'artistBadge';
+          badge.title = '19e artiest';
+          badge.textContent = '19e artiest';
+          tr.cells[1].append(badge);
+        }
+      });
+      if (!rows.length) {
+        const cell = body.insertRow().insertCell();
+        cell.colSpan = 5;
+        cell.textContent = 'De eerste plek is nog vrij!';
+      }
+      const note = sort === 'time'
+        ? 'Snelste tijd per eindspeler. Bij gelijke voortgang telt de kortste tijd.'
+        : 'Beste stand per speler. Tijd tot de laatste stempel.';
+      notice.textContent = status || note + (list.some(row => row.seconds == null) ? ' Een streepje betekent dat de tijd onbekend is.' : '');
+      body.parentElement.parentElement.scrollTop = 0;
+    }
+    const local = () => personal.best ? [{ ...personal.best, id: personal.id, name, fastest: personal.fast?.seconds }] : [];
+    async function refresh() {
+      if (!online) status = 'Offline · Je eigen record in deze browser.';
+      try {
+        if (online) {
+          await sync();
+          const response = await fetch(endpoint, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) });
+          if (!response.ok) throw Error();
+          list = await response.json();
+          if (!Array.isArray(list)) throw Error();
+          if (personal.pending) {
+            status = 'Je score staat nog lokaal. Het spel probeert het opnieuw.';
+            list = [...list.filter(row => row.id !== personal.id), ...local()];
+          }
+        } else list = local();
+      } catch {
+        list = local();
+        status = 'Geen verbinding met de ranglijst. Probeer straks opnieuw.';
+      }
+      if (!body.isConnected) return;
+      const boss = list.filter(row => row.rep).sort((a,b) => b.rep - a.rep)[0];
+      const fast = list.filter(row => row.fastest).sort((a,b) => a.fastest - b.fastest)[0];
+      for (const [label, value] of [
+        ['De Baas', boss ? boss.name + ' · ' + number.format(boss.rep) + ' REP' : 'Nog geen stempels'],
+        ['Snelste artiest', fast ? fast.name + ' · ' + duration(fast.fastest) : 'Wie haalt de finale?'],
+      ]) {
+        const title = document.createElement('div'), winner = document.createElement('strong');
+        title.textContent = label;
+        winner.textContent = value;
+        title.append(winner);
+        awards.append(title);
+      }
+      draw();
+    }
+    refresh();
+  }
+  function start() {
+    const saved = storage.read('name');
+    personal = storage.json('record') || {};
+    if (valid(saved)) {
+      name = saved;
+      if (!personal.secret) register(saved);
+      else record(audition.model.score);
+    }
+    window.addEventListener('online', sync);
+    window.addEventListener('pagehide', saveClock);
+    window.addEventListener('blur', saveClock);
+    const enter = () => {
+      if (!name) return signup();
+      resume();
+      if (!opening.seen()) opening.play();
+    };
+    if (location.hash === '#ereloge') {
+      $('hud').hidden = true;
+      show(() => {
+        if (online) history.replaceState(null, '', location.pathname + location.search);
+        enter();
+      });
+    } else enter();
+  }
+  return { start, show, clock, tick, stamp };
 })();
 
 'use strict';
@@ -16678,6 +17152,7 @@ function pause() {
       ['Verder  ↵', resume],
       ['Kaart', () => showMap(pause)],
       [audition ? 'Auditiekaart' : 'Opdracht', () => journal(pause)],
+      ...(audition ? [['Ranglijst', () => ereloge.show(pause)]] : []),
       ['Artiesten', () => castMenu(pause)],
       [
         'Radio ' + (sound.music && !sound.muted ? 'uit' : 'aan'),
@@ -16754,6 +17229,7 @@ function action(code) {
 }
 function setupControls() {
   window.addEventListener('keydown', (e) => {
+    if (game.mode === 'signup') return;
     if (e.metaKey || e.altKey || e.code === 'Tab' || (audition && e.ctrlKey)) return;
     if (game.mode === 'opening') {
       opening.key(e);
@@ -16793,7 +17269,7 @@ function setupControls() {
   window.addEventListener(
     'pointerdown',
     () => {
-      if (game.mode !== 'opening') sound.wake();
+      if (!['opening', 'signup'].includes(game.mode)) sound.wake();
     },
     { capture: true },
   );
@@ -16881,7 +17357,7 @@ async function start() {
   $('load').hidden = true;
   resume();
   render();
-  if (audition && !opening.seen()) opening.play();
+  if (audition) ereloge.start();
   requestAnimationFrame(frame);
 }
 start().catch((e) => {
