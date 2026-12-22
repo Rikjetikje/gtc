@@ -1243,7 +1243,7 @@ html:not([data-auditie]) #fireTouch {
   background: #080718;
 }
 .signup #stripFrame {
-  width: min(100vw, calc((100dvh - 112px) * 1280 / 660), 1680px);
+  width: min(100vw, calc((100dvh - 136px) * 1280 / 660), 1680px);
   min-width: min(100vw, 660px);
   margin: auto;
 }
@@ -1294,6 +1294,7 @@ html:not([data-auditie]) #fireTouch {
   color: #d6cce3;
   margin-top: 10px;
 }
+#nameHint { white-space: pre-line; }
 #nameError { color: #ff957e; }
 #nameError:empty { display: none; }
 #sheet:has(.hall) {
@@ -1395,7 +1396,32 @@ html:not([data-auditie]) #fireTouch {
 }
 @media (max-height: 540px) and (orientation: landscape) {
   .signup #stripFrame { min-width: 0; }
-  .signup #stripArt { max-height: max(100px, calc(100dvh - 158px)); object-fit: contain; }
+  .signup #stripArt { max-height: max(100px, calc(100dvh - 180px)); object-fit: contain; }
+}
+
+#sheet:has(.hall) .actions {
+  justify-content: flex-start;
+  gap: .55rem;
+}
+#sheet:has(.hall) .actions button { padding-inline: .75rem; }
+#sheet:has(.hall) .actions button:nth-child(3) { margin-left: auto; }
+#sheet:has(.hall) .actions button:nth-child(4) { color: #ffda7c; }
+#sheet:has(.hall) .actions button:nth-child(5) { color: #ff9a94; }
+#sheet:has(.hall) .secondary:hover { background: #443c62; }
+.resetPlayer {
+  color: #6ef9df;
+  margin-top: .6rem;
+  overflow-wrap: anywhere;
+}
+#sheet:has(.resetPlayer) .secondary {
+  color: #ffeede;
+  background: #9c2743;
+  border-bottom-color: #63172c;
+}
+#sheet:has(.resetPlayer) .secondary:hover { background: #be3351; }
+@media (max-width: 700px) {
+  #sheet:has(.hall) .actions button { flex: 1 1 auto; }
+  #sheet:has(.hall) .actions button:nth-child(n+4) { flex-basis: 44%; }
 }
 </style>
 
@@ -13897,6 +13923,11 @@ function createAudition() {
       model.blocked = true;
     }
   }
+  function forgetSave() {
+    confirmed = null;
+    remember(null);
+    try { localStorage.removeItem(slot); } catch {}
+  }
   function persist(checkpoint = false) {
     if (!model.blocked)
       try {
@@ -14469,6 +14500,7 @@ function createAudition() {
     mission,
     campaign,
     persist,
+    forgetSave,
     setup,
     init,
     tick,
@@ -16584,6 +16616,9 @@ const ereloge = (() => {
     json(key) {
       try { return JSON.parse(this.read(key)); } catch { return null; }
     },
+    remove(key) {
+      try { localStorage.removeItem('gtc.' + key + '.1'); } catch {}
+    },
     write(key, value) {
       try { localStorage.setItem('gtc.' + key + '.1', value); } catch {}
     },
@@ -16597,6 +16632,34 @@ const ereloge = (() => {
   const rank = (a, b) => b.stamps - a.stamps || b.rep - a.rep || timeOrder(a, b);
   let name = '', personal = {}, sending = null, retry = 0;
   let elapsed = null, lastWrite = 0, checkpoint = '';
+  let clearing = false, obsolete = false, profileSaved = false;
+
+  // Serialize writes from other tabs as well. A queued upload must never
+  // restore an older record after this browser has reset or deleted it.
+  function exclusive(task) {
+    return online && navigator.locks ? navigator.locks.request('gtc.ereloge', task) : task();
+  }
+  function replaced() {
+    const current = storage.json('record');
+    if (!current) return profileSaved;
+    return current.secret !== personal.secret || current.revision !== personal.revision;
+  }
+  function invalidate() {
+    if (obsolete) return;
+    obsolete = true;
+    clearTimeout(retry);
+    elapsed = null;
+    location.reload();
+  }
+  async function post(data) {
+    const response = await fetch(endpoint, {
+      method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer',
+      body: JSON.stringify({ secret: personal.secret, ...data }),
+      signal: AbortSignal.timeout(8000), keepalive: true,
+    });
+    if (!response.ok) throw Error('De Ereloge is niet bereikbaar');
+    return response.json();
+  }
 
   // Save the clock independently. Reopening or failing a mission cannot rewind it.
   function saveClock() {
@@ -16629,9 +16692,11 @@ const ereloge = (() => {
   }
   function savePersonal() {
     storage.write('record', JSON.stringify(personal));
+    profileSaved = storage.read('record') !== null;
   }
   function record(score) {
-    if (!name) return;
+    if (!name || clearing || obsolete) return;
+    if (profileSaved && replaced()) return invalidate();
     const stamps = score.completedMissionIds.length;
     const entry = {
       stamps, rep: score.reputation,
@@ -16650,16 +16715,13 @@ const ereloge = (() => {
   }
   async function submit() {
     // At most two records need retrying, even after finishing an entire game offline.
-    while (personal.pending) {
+    while (personal.pending && !clearing && !obsolete) {
+      if (replaced()) return invalidate();
       const best = personal.best, fast = personal.fast, nickname = name;
       for (const entry of fast && fast.seconds !== best.seconds ? [fast, best] : [best]) {
-        const response = await fetch(endpoint, {
-          method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer',
-          body: JSON.stringify({ name: nickname, secret: personal.secret, ...entry }),
-          signal: AbortSignal.timeout(8000), keepalive: true,
-        });
-        if (!response.ok) throw Error('Score niet opgeslagen');
-        personal.id = (await response.json()).id;
+        const result = await post({ name: nickname, ...entry });
+        if (obsolete || clearing) return;
+        personal.id = result.id;
       }
       if (best === personal.best && fast === personal.fast && nickname === name)
         personal.pending = false;
@@ -16667,11 +16729,11 @@ const ereloge = (() => {
     }
   }
   function sync() {
-    if (!online || !name || !personal.pending) return;
+    if (!online || !name || !personal.pending || clearing || obsolete) return;
     if (!sending) {
       clearTimeout(retry);
-      sending = submit().catch(() => {
-        retry = setTimeout(sync, 60000);
+      sending = exclusive(submit).catch(() => {
+        if (!clearing && !obsolete) retry = setTimeout(sync, 60000);
       }).finally(() => { sending = null; });
     }
     return sending;
@@ -16696,10 +16758,9 @@ const ereloge = (() => {
     $('join').textContent = back ? 'Naam opslaan' : intro ? 'Start met geluid' : 'Verder spelen';
     $('joinQuiet').hidden = !intro;
     $('viewHall').textContent = back ? 'Annuleren' : 'Ranglijst';
-    $('nameHint').textContent = (online
-      ? 'Je naam, stempels, reputatie en speeltijd zijn openbaar.'
-      : 'Je score blijft in deze browser.') +
-      (audition.campaign.finished(5) ? ' Je speelt als Artiest 19.' : ' Je speelt als Kandidaat 19.');
+    $('nameHint').textContent = (audition.campaign.finished(5) ? 'Je speelt als Artiest 19.' : 'Je speelt als Kandidaat 19.') +
+      (online ? ' Je naam, stempels, reputatie en speeltijd zijn openbaar.' : '') +
+      '\nJe spelstand hoort bij deze browser op dit apparaat. Wis je de sitegegevens, dan verlies je je voortgang.';
     $('nameError').textContent = '';
     if (back) input.value = name;
     input.oninput = () => {
@@ -16738,9 +16799,80 @@ const ereloge = (() => {
     };
     input.focus({ preventScroll: true });
   }
+  function confirmClear(all, back) {
+    const cancel = () => show(back);
+    const title = all ? 'Alles wissen?' : 'Score resetten?';
+    const detail = all
+      ? 'Je wist je spelstand, speeltijd, records en geregistreerde naam. Je verdwijnt uit De Ereloge en komt terug bij het naamveld.'
+      : 'Je begint opnieuw bij missie 1 met 0 stempels en 0 REP. Ook je speeltijd, record en snelste tijd worden gewist. Je naam blijft in De Ereloge staan.';
+    menu('profileReset',
+      header(title, 'De Ereloge') +
+      '<div class="resetPlayer"></div><p>' + detail + '</p>' +
+      '<div class="rule yellow">Dit kun je niet ongedaan maken.</div>',
+      [['Annuleren', cancel], [all ? 'Ja, alles wissen' : 'Ja, score resetten', () => clearProfile(all, back)]],
+      cancel);
+    $('sheet').querySelector('.resetPlayer').textContent = name;
+    $('sheet').querySelector('.primary').focus({ preventScroll: true });
+  }
+  async function clearProfile(all, back) {
+    if (!name || clearing || obsolete) return;
+    clearing = true;
+    clearTimeout(retry);
+    menu('clearing', header('Even geduld…', 'De Ereloge') +
+      '<p role="status">Je gegevens worden bijgewerkt.</p>', [], null);
+    try {
+      await sending;
+      await exclusive(async () => {
+        if (obsolete || replaced()) return invalidate();
+        // Keep the ownership token and the save until the server confirms.
+        let id = personal.id;
+        if (online) {
+          const result = await post(all ? { remove: true } : { reset: true, name });
+          const confirmed = all ? result.removed : result.reset && result.id;
+          if (!confirmed) throw Error('Geen bevestiging');
+          id = result.id;
+        }
+        if (obsolete) return;
+        elapsed = null;
+        initialize(true);
+        storage.remove('clock');
+        if (online && location.hash === '#ereloge') history.replaceState(null, '', location.pathname + location.search);
+        if (all) {
+          audition.forgetSave();
+          storage.remove('opening');
+          storage.remove('name');
+          storage.remove('record');
+          name = '';
+          personal = {};
+          profileSaved = false;
+          $('nickname').value = '';
+          $('nickname').removeAttribute('aria-invalid');
+          signup();
+        } else {
+          personal = { secret: personal.secret, id, revision: (personal.revision || 0) + 1,
+            best: { stamps: 0, rep: 0, seconds: 0 }, pending: false };
+          savePersonal();
+          resume();
+          render();
+          toast('Score gereset · Je begint weer bij de eerste telefoon.', 5);
+        }
+      });
+    } catch {
+      const cancel = () => show(back);
+      menu('clearError', header('Geen bevestiging', 'De Ereloge') +
+        '<p>Je gegevens zijn hier bewaard. Controleer je verbinding en probeer het opnieuw.</p>',
+        [['Terug', cancel], ['Opnieuw proberen', () => confirmClear(all, back)]], cancel);
+    } finally {
+      clearing = false;
+    }
+  }
   function show(back = resume) {
     const actions = [['Terug', back], ['Vernieuwen', () => show(back)]];
-    if (name) actions.push(['Naam wijzigen', () => signup(() => show(back))]);
+    if (name) actions.push(
+      ['Naam wijzigen', () => signup(() => show(back))],
+      ['Score resetten', () => confirmClear(false, back)],
+      ['Alles wissen', () => confirmClear(true, back)],
+    );
     menu('hall',
       header('De Ereloge', 'Grand Theft Circus · Hall of Fame') +
       '<section class="hall"><div id="honours"></div>' +
@@ -16835,6 +16967,9 @@ const ereloge = (() => {
       if (!personal.secret) register(saved);
       else record(audition.model.score);
     }
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'gtc.record.1' && (event.newValue === null || replaced())) invalidate();
+    });
     window.addEventListener('online', sync);
     window.addEventListener('pagehide', saveClock);
     window.addEventListener('blur', saveClock);
@@ -16894,7 +17029,7 @@ function menu(mode, body, actions, back, wide = false) {
     close.onclick = back;
     sheet.querySelector('header').append(close);
   }
-  primaryAction = actions[0][1];
+  primaryAction = actions[0]?.[1] ?? null;
   for (let [name, fn] of actions) {
     const button = document.createElement('button');
     button.textContent = name;
@@ -17079,9 +17214,9 @@ function resetConfirm() {
   menu(
     'reset',
     header('Opnieuw beginnen?') +
-      '<p>Je wist de voortgang van ' +
-      (audition ? 'de auditie' : 'Het Circus') +
-      '.</p>',
+      (audition
+        ? '<p>Je begint weer bij de eerste missie. Je naam en je records in De Ereloge blijven staan.</p>'
+        : '<p>Je wist de voortgang van Het Circus.</p>'),
     [
       ['Annuleren', pause],
       [
