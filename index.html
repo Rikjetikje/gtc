@@ -16625,6 +16625,8 @@ const ereloge = (() => {
   };
   const clean = (s) => s.normalize('NFC').trim().replace(/\s+/gu, ' ');
   const valid = (s) => s && s.length <= 20 && /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._’'-]*$/u.test(s);
+  const taken = new Error('Deze naam staat al op de affiche! Kies een andere naam of bijnaam.');
+  const noStorage = new Error('Sta opslag in je browser toe om je naam te bewaren.');
   const number = new Intl.NumberFormat('nl-NL');
   const duration = (s) => s == null || !s ? '—' :
     [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
@@ -16657,6 +16659,7 @@ const ereloge = (() => {
       body: JSON.stringify({ secret: personal.secret, ...data }),
       signal: AbortSignal.timeout(8000), keepalive: true,
     });
+    if (response.status === 409) throw taken;
     if (!response.ok) throw Error('De Ereloge is niet bereikbaar');
     return response.json();
   }
@@ -16694,19 +16697,22 @@ const ereloge = (() => {
     storage.write('record', JSON.stringify(personal));
     profileSaved = storage.read('record') !== null;
   }
-  function record(score) {
-    if (!name || clearing || obsolete) return;
-    if (profileSaved && replaced()) return invalidate();
+  function scoreEntry(score) {
     const stamps = score.completedMissionIds.length;
-    const entry = {
+    return {
       stamps, rep: score.reputation,
       seconds: stamps === 0 ? 0 : score.playSeconds == null ? null : Math.max(stamps, Math.round(score.playSeconds)),
     };
+  }
+  function record(score) {
+    if (!name || clearing || obsolete) return;
+    if (profileSaved && replaced()) return invalidate();
+    const entry = scoreEntry(score);
     if (!personal.best || rank(entry, personal.best) < 0) {
       personal.best = entry;
       personal.pending = true;
     }
-    if (stamps === 24 && entry.seconds && (!personal.fast || entry.seconds < personal.fast.seconds)) {
+    if (entry.stamps === 24 && entry.seconds && (!personal.fast || entry.seconds < personal.fast.seconds)) {
       personal.fast = entry;
       personal.pending = true;
     }
@@ -16729,21 +16735,43 @@ const ereloge = (() => {
     }
   }
   function sync() {
-    if (!online || !name || !personal.pending || clearing || obsolete) return;
+    if (!online || !name || !personal.pending || personal.conflict || clearing || obsolete) return;
     if (!sending) {
       clearTimeout(retry);
-      sending = exclusive(submit).catch(() => {
-        if (!clearing && !obsolete) retry = setTimeout(sync, 60000);
+      sending = exclusive(submit).catch(error => {
+        if (clearing || obsolete) return;
+        if (error === taken) {
+          // A name queued offline by an older version may have been taken.
+          personal.conflict = true;
+          savePersonal();
+          toast('Naam al bezet. Kies een andere via Ranglijst → Naam wijzigen.', 7);
+        } else retry = setTimeout(sync, 60000);
       }).finally(() => { sending = null; });
     }
     return sending;
   }
-  function register(value) {
-    name = value;
-    storage.write('name', name);
+  async function register(value) {
+    if (online && (obsolete || replaced())) return invalidate();
     if (!personal.secret)
       personal.secret = Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('');
-    personal.pending = true;
+    if (online) {
+      // Retain the same owner across retries, even if the server saved the
+      // registration and the reply never arrived. Only commit a confirmed name.
+      savePersonal();
+      if (!profileSaved || replaced()) throw noStorage;
+      const best = personal.best || scoreEntry(audition.model.score);
+      const result = await post({ name: value, ...best });
+      if (!result.id) throw Error('Geen bevestiging');
+      if (obsolete || replaced()) return invalidate();
+      personal.id = result.id;
+      personal.best = best;
+      personal.pending = !!personal.fast && personal.fast.seconds !== best.seconds;
+      delete personal.conflict;
+      personal.revision = (personal.revision || 0) + 1;
+    }
+    name = value;
+    storage.write('name', name);
+    if (online) savePersonal();
     record(audition.model.score);
   }
   function signup(back) {
@@ -16759,9 +16787,11 @@ const ereloge = (() => {
     $('joinQuiet').hidden = !intro;
     $('viewHall').textContent = back ? 'Annuleren' : 'Ranglijst';
     $('nameHint').textContent = (audition.campaign.finished(5) ? 'Je speelt als Artiest 19.' : 'Je speelt als Kandidaat 19.') +
-      (online ? ' Je naam, stempels, reputatie en speeltijd zijn openbaar.' : '') +
+      (online ? (back ? ' Je oude naam komt vrij zodra je een andere kiest.' : ' Kies een unieke naam.') +
+        ' Je naam, stempels, reputatie en speeltijd zijn openbaar.' : '') +
       '\nJe spelstand hoort bij deze browser op dit apparaat. Wis je de sitegegevens, dan verlies je je voortgang.';
-    $('nameError').textContent = '';
+    $('nameError').textContent = personal.conflict ? taken.message : '';
+    input.removeAttribute('aria-invalid');
     if (back) input.value = name;
     input.oninput = () => {
       input.removeAttribute('aria-invalid');
@@ -16779,8 +16809,14 @@ const ereloge = (() => {
       else show(() => signup());
     };
     form.noValidate = true;
-    form.onsubmit = (e) => {
+    function busy(wait) {
+      input.readOnly = wait;
+      for (const button of form.querySelectorAll('button')) button.disabled = wait;
+      form.setAttribute('aria-busy', String(wait));
+    }
+    form.onsubmit = async (e) => {
       e.preventDefault();
+      if (input.readOnly) return;
       const nickname = clean(input.value);
       if (!valid(nickname)) {
         $('nameError').textContent = nickname
@@ -16790,10 +16826,27 @@ const ereloge = (() => {
         input.focus();
         return;
       }
-      register(nickname);
+      const audible = e.submitter !== $('joinQuiet');
+      if (online) {
+        busy(true);
+        $('nameError').textContent = 'Naam controleren…';
+        try {
+          await sending;
+          await exclusive(() => register(nickname));
+          if (obsolete) return;
+        } catch (error) {
+          $('nameError').textContent = error === taken || error === noStorage ? error.message :
+            'Naam niet bevestigd. Controleer je verbinding en probeer het opnieuw.';
+          if (error === taken) input.setAttribute('aria-invalid', 'true');
+          input.focus();
+          input.select();
+          return;
+        } finally {
+          busy(false);
+        }
+      } else await register(nickname);
       leave();
       if (back) return back();
-      const audible = e.submitter !== $('joinQuiet');
       if (intro && audible && sound.muted) sound.toggle();
       if (!intro || !opening.play(undefined, audible)) resume();
     };
@@ -16803,7 +16856,7 @@ const ereloge = (() => {
     const cancel = () => show(back);
     const title = all ? 'Alles wissen?' : 'Score resetten?';
     const detail = all
-      ? 'Je wist je spelstand, speeltijd, records en geregistreerde naam. Je verdwijnt uit De Ereloge en komt terug bij het naamveld.'
+      ? 'Je wist je spelstand, speeltijd, records en geregistreerde naam. Je verdwijnt uit De Ereloge en je naam komt weer vrij.'
       : 'Je begint opnieuw bij missie 1 met 0 stempels en 0 REP. Ook je speeltijd, record en snelste tijd worden gewist. Je naam blijft in De Ereloge staan.';
     menu('profileReset',
       header(title, 'De Ereloge') +
@@ -16933,7 +16986,9 @@ const ereloge = (() => {
           if (!response.ok) throw Error();
           list = await response.json();
           if (!Array.isArray(list)) throw Error();
-          if (personal.pending) {
+          if (personal.conflict) {
+            status = 'Je naam is al bezet. Kies Naam wijzigen om je score te publiceren.';
+          } else if (personal.pending) {
             status = 'Je score staat nog lokaal. Het spel probeert het opnieuw.';
             list = [...list.filter(row => row.id !== personal.id), ...local()];
           }
@@ -16962,7 +17017,10 @@ const ereloge = (() => {
   function start() {
     const saved = storage.read('name');
     personal = storage.json('record') || {};
-    if (valid(saved)) {
+    profileSaved = !!storage.read('record');
+    if (online && valid(saved) && (!personal.id || !personal.secret || personal.conflict)) {
+      $('nickname').value = saved;
+    } else if (valid(saved)) {
       name = saved;
       if (!personal.secret) register(saved);
       else record(audition.model.score);
