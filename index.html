@@ -1302,7 +1302,12 @@ html:not([data-auditie]) #fireTouch {
   background: #121125fa;
   border-top: .23rem solid var(--gold);
 }
-#sheet:has(.hall) h1 { color: var(--gold); }
+#sheet:has(.hall) h1 {
+  color: var(--gold);
+  text-wrap: balance;
+  text-transform: none;
+}
+#sheet:has(.hall) .close { flex-shrink: 0; }
 .hall {
   container-type: inline-size;
   font-variant-numeric: tabular-nums;
@@ -16605,6 +16610,7 @@ const opening = (() => {
 const ereloge = (() => {
   const endpoint = 'https://gtc-ereloge.slopkir.chatgpt.site/scores';
   const online = location.origin === 'https://rikjetikje.github.io';
+  const rankingLink = () => location.hash === '#ranglijst' || location.hash === '#ereloge';
   const storage = {
     read(key, fallback = null) {
       try {
@@ -16660,7 +16666,7 @@ const ereloge = (() => {
       signal: AbortSignal.timeout(8000), keepalive: true,
     });
     if (response.status === 409) throw taken;
-    if (!response.ok) throw Error('De Ereloge is niet bereikbaar');
+    if (!response.ok) throw Error('De ranglijst is niet bereikbaar');
     return response.json();
   }
 
@@ -16856,10 +16862,10 @@ const ereloge = (() => {
     const cancel = () => show(back);
     const title = all ? 'Alles wissen?' : 'Score resetten?';
     const detail = all
-      ? 'Je wist je spelstand, speeltijd, records en geregistreerde naam. Je verdwijnt uit De Ereloge en je naam komt weer vrij.'
-      : 'Je begint opnieuw bij missie 1 met 0 stempels en 0 REP. Ook je speeltijd, record en snelste tijd worden gewist. Je naam blijft in De Ereloge staan.';
+      ? 'Je wist je spelstand, speeltijd, records en geregistreerde naam. Je verdwijnt van de ranglijst en je naam komt weer vrij.'
+      : 'Je begint opnieuw bij missie 1 met 0 stempels en 0 REP. Ook je speeltijd, record en snelste tijd worden gewist. Je naam blijft op de ranglijst staan.';
     menu('profileReset',
-      header(title, 'De Ereloge') +
+      header(title, 'Ranglijst') +
       '<div class="resetPlayer"></div><p>' + detail + '</p>' +
       '<div class="rule yellow">Dit kun je niet ongedaan maken.</div>',
       [['Annuleren', cancel], [all ? 'Ja, alles wissen' : 'Ja, score resetten', () => clearProfile(all, back)]],
@@ -16871,7 +16877,7 @@ const ereloge = (() => {
     if (!name || clearing || obsolete) return;
     clearing = true;
     clearTimeout(retry);
-    menu('clearing', header('Even geduld…', 'De Ereloge') +
+    menu('clearing', header('Even geduld…', 'Ranglijst') +
       '<p role="status">Je gegevens worden bijgewerkt.</p>', [], null);
     try {
       await sending;
@@ -16889,7 +16895,7 @@ const ereloge = (() => {
         elapsed = null;
         initialize(true);
         storage.remove('clock');
-        if (online && location.hash === '#ereloge') history.replaceState(null, '', location.pathname + location.search);
+        if (online && rankingLink()) history.replaceState(null, '', location.pathname + location.search);
         if (all) {
           audition.forgetSave();
           storage.remove('opening');
@@ -16912,7 +16918,7 @@ const ereloge = (() => {
       });
     } catch {
       const cancel = () => show(back);
-      menu('clearError', header('Geen bevestiging', 'De Ereloge') +
+      menu('clearError', header('Geen bevestiging', 'Ranglijst') +
         '<p>Je gegevens zijn hier bewaard. Controleer je verbinding en probeer het opnieuw.</p>',
         [['Terug', cancel], ['Opnieuw proberen', () => confirmClear(all, back)]], cancel);
     } finally {
@@ -16927,7 +16933,7 @@ const ereloge = (() => {
       ['Alles wissen', () => confirmClear(true, back)],
     );
     menu('hall',
-      header('De Ereloge', 'Grand Theft Circus · Hall of Fame') +
+      header('Wie wordt de 19e artiest van Het Circus?', 'Grand Theft Circus · Ranglijst') +
       '<section class="hall"><div id="honours"></div>' +
       '<div class="hallScroll"><table><thead><tr><th>#</th><th>Speler</th>' +
       '<th><button data-sort="stamps">Missies</button></th><th><button data-sort="rep">REP</button></th>' +
@@ -17036,7 +17042,7 @@ const ereloge = (() => {
       resume();
       if (!opening.seen()) opening.play();
     };
-    if (location.hash === '#ereloge') {
+    if (rankingLink()) {
       $('hud').hidden = true;
       show(() => {
         if (online) history.replaceState(null, '', location.pathname + location.search);
@@ -17273,7 +17279,7 @@ function resetConfirm() {
     'reset',
     header('Opnieuw beginnen?') +
       (audition
-        ? '<p>Je begint weer bij de eerste missie. Je naam en je records in De Ereloge blijven staan.</p>'
+        ? '<p>Je begint weer bij de eerste missie. Je naam en je records blijven op de ranglijst staan.</p>'
         : '<p>Je wist de voortgang van Het Circus.</p>'),
     [
       ['Annuleren', pause],
