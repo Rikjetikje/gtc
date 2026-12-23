@@ -1385,6 +1385,11 @@ html:not([data-auditie]) #fireTouch {
 }
 .hall td[colspan] { text-align: center; padding: 1.75rem .4rem; color: var(--cream); }
 #hallNotice { font-size: max(16px, 1.23rem); }
+#localRun {
+  margin-top: .75rem;
+  color: #6ef9df;
+  font-size: max(17px, 1.35rem);
+}
 @container (max-width: 785px) {
   .nameRow { flex-wrap: wrap; }
   .nameRow label { flex: 0 0 auto; }
@@ -16640,6 +16645,11 @@ const ereloge = (() => {
   const number = new Intl.NumberFormat('nl-NL');
   const duration = (s) => s == null || !s ? '—' :
     [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
+  function localSummary(score) {
+    const time = score.completedMissionIds.length === 24 ? score.playSeconds : elapsed;
+    return 'Deze ronde in je browser · ' + score.completedMissionIds.length + '/24 · ' +
+      number.format(score.reputation) + ' REP · ' + (time == null ? 'Tijd onbekend' : duration(Math.round(time)));
+  }
   const timeOrder = (a, b) => (a.seconds ?? Infinity) - (b.seconds ?? Infinity);
   const rank = (a, b) => b.stamps - a.stamps || b.rep - a.rep || timeOrder(a, b);
   let name = '', personal = {}, sending = null, retry = 0;
@@ -16823,7 +16833,7 @@ const ereloge = (() => {
       (online ? (back ? ' Je oude naam komt vrij zodra je een andere kiest.' : ' Kies een unieke naam.') +
         ' Je naam, stempels, reputatie en speeltijd zijn openbaar.' : '') +
       '\nJe spelstand hoort bij deze browser op dit apparaat. Wis je de sitegegevens, dan verlies je je voortgang.';
-    $('nameError').textContent = personal.conflict ? taken.message : '';
+    $('nameError').textContent = '';
     input.removeAttribute('aria-invalid');
     if (back) input.value = name;
     input.oninput = () => {
@@ -16964,11 +16974,19 @@ const ereloge = (() => {
       header('Wie wordt de 19e artiest van Het Circus?', 'Grand Theft Circus · Ranglijst') +
       '<section class="hall"><div id="honours"></div>' +
       '<div class="hallScroll"><table><thead><tr><th>#</th><th>Speler</th>' +
-      '<th><button data-sort="stamps">Missies</button></th><th><button data-sort="rep">REP</button></th>' +
-      '<th><button data-sort="time">Tijd</button></th></tr></thead><tbody id="results"></tbody></table></div>' +
+      '<th><button data-sort="stamps" title="Sorteer op voltooide missies">Missies</button></th>' +
+      '<th><button data-sort="rep" title="Sorteer op reputatie">REP</button></th>' +
+      '<th><button data-sort="time" title="Sorteer op speeltijd bij gelijke voortgang">Tijd</button></th>' +
+      '</tr></thead><tbody id="results"></tbody></table></div>' +
+      '<div id="localRun" hidden></div>' +
       '<div id="hallNotice" role="status">Ranglijst ophalen…</div></section>',
       actions, back, true);
     const body = $('results'), notice = $('hallNotice'), awards = $('honours');
+    const score = audition.model.score;
+    if (score.completedMissionIds.length || name) {
+      $('localRun').hidden = false;
+      $('localRun').textContent = localSummary(score);
+    }
     let sort = 'stamps', list = [], status = '';
     const tabs = Array.from($('sheet').querySelectorAll('[data-sort]'));
     function draw() {
@@ -17006,24 +17024,44 @@ const ereloge = (() => {
       }
       const note = sort === 'time'
         ? 'Snelste tijd per eindspeler. Bij gelijke voortgang telt de kortste tijd.'
-        : 'Beste stand per speler. Tijd tot de laatste stempel.';
+        : 'Tijd tot de laatste stempel. Klik op Missies, REP of Tijd om te sorteren.';
       notice.textContent = status || note + (list.some(row => row.seconds == null) ? ' Een streepje betekent dat de tijd onbekend is.' : '');
       body.parentElement.parentElement.scrollTop = 0;
     }
     const local = () => personal.best ? [{ ...personal.best, id: personal.id, name, fastest: personal.fast?.seconds }] : [];
+    async function standings() {
+      const response = await fetch(endpoint, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw Error();
+      const rows = await response.json();
+      if (!Array.isArray(rows)) throw Error();
+      return rows;
+    }
     async function refresh() {
       if (!online) status = 'Offline · Je eigen record in deze browser.';
       try {
         if (online) {
           await sync();
-          const response = await fetch(endpoint, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) });
-          if (!response.ok) throw Error();
-          list = await response.json();
-          if (!Array.isArray(list)) throw Error();
+          list = await standings();
+          const mine = list.find(row => row.id === personal.id);
+          // A pre-upgrade player may have a reviewed checkpoint waiting on
+          // the server. Authenticate the owner without uploading local totals.
+          if (mine?.canResume && name && !personal.ticket && !personal.pending && body.isConnected) {
+            await exclusive(async () => {
+              if (obsolete || clearing || replaced()) return;
+              const result = await post({ op: 'resume' });
+              if (obsolete || clearing || replaced() || result.id !== personal.id || !result.ticket) return;
+              personal.ticket = result.ticket;
+              delete personal.conflict;
+              savePersonal();
+            });
+            list = await standings();
+          }
           if (personal.unverified) {
             status = unverified.message + ' Kies Nieuw spel voor een nieuwe poging op de ranglijst.';
           } else if (personal.pending) {
             status = 'Je voortgang is lokaal bewaard. De ranglijst toont je laatst bevestigde score.';
+          } else if (list.some(row => row.id === personal.id && row.stamps < score.completedMissionIds.length)) {
+            status = 'Je bent in deze browser verder dan de ranglijst aangeeft. Je spelstand is hier bewaard.';
           }
         } else list = local();
       } catch {
@@ -17051,7 +17089,7 @@ const ereloge = (() => {
     const saved = storage.read('name');
     personal = storage.json('record') || {};
     profileSaved = !!storage.read('record');
-    if (online && valid(saved) && (!personal.id || !personal.secret || personal.conflict)) {
+    if (online && valid(saved) && (!personal.id || !personal.secret)) {
       $('nickname').value = saved;
     } else if (valid(saved)) {
       name = saved;
