@@ -12738,6 +12738,7 @@ function makeCampaign({ model, phase, send, text, grant, ticket, warning, restar
     }
     game.started = true;
     run.stop = pending()[0];
+    ereloge.begin(job.id);
     phase('job');
     if (job.deck || job.fifth) {
       const round = job.fifth ? finaleRound : deckRound;
@@ -13858,7 +13859,8 @@ function createAudition() {
       !job.prerequisites.every((id) => score.completedMissionIds.includes(id))
     )
       return 0;
-    const earned = (job.reward + bonus) * score.applauseMultiplier;
+    const factor = score.applauseMultiplier;
+    const earned = (job.reward + bonus) * factor;
     if (strike) score.choices.strike = strike;
     Object.assign(score.choices, changes);
     score.completedMissionIds.push(job.id);
@@ -13876,7 +13878,7 @@ function createAudition() {
             ? 'wunderbar'
             : 'tent';
     town.setBridge(true);
-    ereloge.stamp(score);
+    ereloge.stamp(score, bonus, factor);
     persist(true);
     return earned;
   }
@@ -14049,6 +14051,7 @@ function createAudition() {
   }
   function startMission() {
     if (model.phase !== 'call' || completed()) return;
+    ereloge.begin(mission.id);
     phase(player.car ? 'parking' : 'car');
     resume();
     send('Rikitiki  •  Mijn rode auto staat klaar. De motor ook.');
@@ -16633,6 +16636,7 @@ const ereloge = (() => {
   const valid = (s) => s && s.length <= 20 && /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._’'-]*$/u.test(s);
   const taken = new Error('Deze naam staat al op de affiche! Kies een andere naam of bijnaam.');
   const noStorage = new Error('Sta opslag in je browser toe om je naam te bewaren.');
+  const unverified = new Error('Deze ronde kon niet worden bevestigd. Je spel blijft lokaal bewaard.');
   const number = new Intl.NumberFormat('nl-NL');
   const duration = (s) => s == null || !s ? '—' :
     [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
@@ -16665,7 +16669,13 @@ const ereloge = (() => {
       body: JSON.stringify({ secret: personal.secret, ...data }),
       signal: AbortSignal.timeout(8000), keepalive: true,
     });
-    if (response.status === 409) throw taken;
+    if (response.status === 425 || response.status === 429) {
+      const { retryAfter } = await response.json();
+      const delay = Math.min(600, Math.max(1, retryAfter || 5));
+      throw Object.assign(new Error('Probeer het over ' + delay + ' seconden opnieuw.'), { delay });
+    }
+    if (response.status === 409 && (await response.json()).error === 'name_taken') throw taken;
+    if (response.status === 409 || response.status === 422) throw unverified;
     if (!response.ok) throw Error('De ranglijst is niet bereikbaar');
     return response.json();
   }
@@ -16686,17 +16696,25 @@ const ereloge = (() => {
       elapsed = Math.max(elapsed, saved.elapsed);
     if (count === 24) elapsed = null;
     lastWrite = elapsed;
-    if (reset) storage.write('clock', 'null');
+    if (reset) {
+      storage.write('clock', 'null');
+      enqueue({ op: 'restart' });
+    }
   }
   function tick(dt) {
     if (elapsed === null || game.mode !== 'drive') return;
     elapsed += dt;
     if (elapsed - lastWrite >= 5) saveClock();
   }
-  function stamp(score) {
+  function begin(mission) {
+    enqueue({ op: 'begin', mission });
+  }
+  function stamp(score, bonus, factor) {
     if (elapsed !== null) score.playSeconds = elapsed;
     checkpoint = score.completedMissionIds.length + '/' + (score.playSeconds ?? 0);
     if (score.completedMissionIds.length === 24) elapsed = null;
+    const { rep, seconds } = scoreEntry(score);
+    enqueue({ op: 'finish', mission: score.completedMissionIds.at(-1), rep, seconds, bonus, factor });
     record(score);
   }
   function savePersonal() {
@@ -16714,44 +16732,55 @@ const ereloge = (() => {
     if (!name || clearing || obsolete) return;
     if (profileSaved && replaced()) return invalidate();
     const entry = scoreEntry(score);
-    if (!personal.best || rank(entry, personal.best) < 0) {
-      personal.best = entry;
-      personal.pending = true;
-    }
-    if (entry.stamps === 24 && entry.seconds && (!personal.fast || entry.seconds < personal.fast.seconds)) {
+    if (!personal.best || rank(entry, personal.best) < 0) personal.best = entry;
+    if (entry.stamps === 24 && entry.seconds && (!personal.fast || entry.seconds < personal.fast.seconds))
       personal.fast = entry;
-      personal.pending = true;
+    personal.pending = !!personal.queue?.length;
+    savePersonal();
+    sync();
+  }
+  // Store every transition before the network call. The same event ID survives
+  // a reload or lost reply. Never turn a local save into a public score.
+  function enqueue(event) {
+    if (!online || !name || clearing || obsolete) return;
+    if (replaced()) return invalidate();
+    if (personal.unverified) {
+      if (event.op !== 'restart') return;
+      personal.queue = [];
+      delete personal.unverified;
+      delete personal.ticket;
     }
+    personal.queue ??= [];
+    personal.queue.push({ ...event, eventId: crypto.randomUUID() });
+    personal.pending = true;
     savePersonal();
     sync();
   }
   async function submit() {
-    // At most two records need retrying, even after finishing an entire game offline.
     while (personal.pending && !clearing && !obsolete) {
       if (replaced()) return invalidate();
-      const best = personal.best, fast = personal.fast, nickname = name;
-      for (const entry of fast && fast.seconds !== best.seconds ? [fast, best] : [best]) {
-        const result = await post({ name: nickname, ...entry });
-        if (obsolete || clearing) return;
-        personal.id = result.id;
-      }
-      if (best === personal.best && fast === personal.fast && nickname === name)
-        personal.pending = false;
+      const event = personal.queue[0];
+      const result = await post(personal.ticket ? { ...event, ticket: personal.ticket } : { op: 'resume' });
+      if (obsolete || clearing) return;
+      if (replaced()) return invalidate();
+      if (!result.ticket || result.id !== personal.id) throw unverified;
+      if (personal.ticket) personal.queue.shift();
+      personal.ticket = result.ticket;
+      personal.pending = personal.queue.length > 0;
       savePersonal();
     }
   }
   function sync() {
-    if (!online || !name || !personal.pending || personal.conflict || clearing || obsolete) return;
+    if (!online || !name || !personal.pending || personal.unverified || clearing || obsolete) return;
     if (!sending) {
       clearTimeout(retry);
       sending = exclusive(submit).catch(error => {
         if (clearing || obsolete) return;
-        if (error === taken) {
-          // A name queued offline by an older version may have been taken.
-          personal.conflict = true;
+        if (error === unverified) {
+          personal.unverified = true;
           savePersonal();
-          toast('Naam al bezet. Kies een andere via Ranglijst → Naam wijzigen.', 7);
-        } else retry = setTimeout(sync, 60000);
+          toast(error.message, 7);
+        } else retry = setTimeout(sync, (error.delay || 30) * 1000);
       }).finally(() => { sending = null; });
     }
     return sending;
@@ -16765,13 +16794,11 @@ const ereloge = (() => {
       // registration and the reply never arrived. Only commit a confirmed name.
       savePersonal();
       if (!profileSaved || replaced()) throw noStorage;
-      const best = personal.best || scoreEntry(audition.model.score);
-      const result = await post({ name: value, ...best });
-      if (!result.id) throw Error('Geen bevestiging');
+      const result = await post({ op: 'register', name: value });
+      if (!result.id || !result.ticket) throw Error('Geen bevestiging');
       if (obsolete || replaced()) return invalidate();
       personal.id = result.id;
-      personal.best = best;
-      personal.pending = !!personal.fast && personal.fast.seconds !== best.seconds;
+      personal.ticket ??= result.ticket;
       delete personal.conflict;
       personal.revision = (personal.revision || 0) + 1;
     }
@@ -16841,7 +16868,7 @@ const ereloge = (() => {
           await exclusive(() => register(nickname));
           if (obsolete) return;
         } catch (error) {
-          $('nameError').textContent = error === taken || error === noStorage ? error.message :
+          $('nameError').textContent = error === taken || error === noStorage || error.delay ? error.message :
             'Naam niet bevestigd. Controleer je verbinding en probeer het opnieuw.';
           if (error === taken) input.setAttribute('aria-invalid', 'true');
           input.focus();
@@ -16884,12 +16911,13 @@ const ereloge = (() => {
       await exclusive(async () => {
         if (obsolete || replaced()) return invalidate();
         // Keep the ownership token and the save until the server confirms.
-        let id = personal.id;
+        let id = personal.id, ticket;
         if (online) {
           const result = await post(all ? { remove: true } : { reset: true, name });
-          const confirmed = all ? result.removed : result.reset && result.id;
+          const confirmed = all ? result.removed : result.reset && result.id && result.ticket;
           if (!confirmed) throw Error('Geen bevestiging');
           id = result.id;
+          ticket = result.ticket;
         }
         if (obsolete) return;
         elapsed = null;
@@ -16908,7 +16936,7 @@ const ereloge = (() => {
           $('nickname').removeAttribute('aria-invalid');
           signup();
         } else {
-          personal = { secret: personal.secret, id, revision: (personal.revision || 0) + 1,
+          personal = { secret: personal.secret, id, ticket, revision: (personal.revision || 0) + 1,
             best: { stamps: 0, rep: 0, seconds: 0 }, pending: false };
           savePersonal();
           resume();
@@ -16992,11 +17020,10 @@ const ereloge = (() => {
           if (!response.ok) throw Error();
           list = await response.json();
           if (!Array.isArray(list)) throw Error();
-          if (personal.conflict) {
-            status = 'Je naam is al bezet. Kies Naam wijzigen om je score te publiceren.';
+          if (personal.unverified) {
+            status = unverified.message + ' Kies Nieuw spel voor een nieuwe poging op de ranglijst.';
           } else if (personal.pending) {
-            status = 'Je score staat nog lokaal. Het spel probeert het opnieuw.';
-            list = [...list.filter(row => row.id !== personal.id), ...local()];
+            status = 'Je voortgang is lokaal bewaard. De ranglijst toont je laatst bevestigde score.';
           }
         } else list = local();
       } catch {
@@ -17032,7 +17059,10 @@ const ereloge = (() => {
       else record(audition.model.score);
     }
     window.addEventListener('storage', (event) => {
-      if (event.key === 'gtc.record.1' && (event.newValue === null || replaced())) invalidate();
+      if (event.key !== 'gtc.record.1') return;
+      if (event.newValue === null || replaced()) return invalidate();
+      // Another tab may have received the acknowledgement for our last event.
+      if (!sending && !clearing) personal = storage.json('record') || personal;
     });
     window.addEventListener('online', sync);
     window.addEventListener('pagehide', saveClock);
@@ -17050,7 +17080,7 @@ const ereloge = (() => {
       });
     } else enter();
   }
-  return { start, show, clock, tick, stamp };
+  return { start, show, clock, tick, begin, stamp };
 })();
 
 'use strict';
