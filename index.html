@@ -17045,7 +17045,7 @@ const ereloge = (() => {
           const mine = list.find(row => row.id === personal.id);
           // A pre-upgrade player may have a reviewed checkpoint waiting on
           // the server. Authenticate the owner without uploading local totals.
-          if (mine?.canResume && name && !personal.ticket && !personal.pending && body.isConnected) {
+          if (mine?.canResume && name && !personal.pending && body.isConnected) {
             await exclusive(async () => {
               if (obsolete || clearing || replaced()) return;
               const result = await post({ op: 'resume' });
